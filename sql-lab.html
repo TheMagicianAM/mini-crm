@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Laboratório SQL · Mini-CRM</title>
+  <link rel="stylesheet" href="style.css">
+  <style>
+    .lab { display: grid; grid-template-columns: 260px 1fr; gap: 16px; align-items: start; }
+    @media (max-width: 800px) { .lab { grid-template-columns: 1fr; } }
+    #sql { font-family: Consolas, "Courier New", monospace; font-size: 15px; min-height: 140px; resize: vertical; }
+    .esquema h3 { margin: 12px 0 4px; font-size: 1rem; }
+    .esquema ul { margin: 0; padding-left: 18px; font-family: Consolas, monospace; font-size: 0.85rem; }
+    .exemplos button { display: block; width: 100%; text-align: left; margin-bottom: 6px; font-size: 0.85rem; }
+    .resultado { margin-top: 12px; }
+    .resultado .tabela td, .resultado .tabela th { font-family: Consolas, monospace; font-size: 0.85rem; }
+    .estado-lab { font-size: 0.9rem; color: var(--cor-suave); }
+    .erro-sql { background: #fee2e2; color: #991b1b; padding: 10px 12px; border-radius: 6px; white-space: pre-wrap; }
+    .ok-sql { background: #dcfce7; color: #166534; padding: 10px 12px; border-radius: 6px; }
+    #colar-json { font-family: Consolas, monospace; font-size: 0.8rem; min-height: 80px; }
+  </style>
+</head>
+<body>
+  <header class="topo">
+    <h1>🧪 Laboratório SQL</h1>
+    <p class="slogan">Uma base de dados SQLite a sério, a correr dentro do browser</p>
+    <nav class="menu"><a href="index.html">← Voltar ao Mini-CRM</a></nav>
+  </header>
+
+  <main>
+    <section class="cartao">
+      <p id="estado-lab" class="estado-lab">A carregar o motor SQL…</p>
+      <div class="botoes">
+        <button type="button" onclick="carregarDoCRM()">📥 Usar os meus dados do CRM</button>
+        <button type="button" class="secundario" onclick="carregarExemplo()">🧩 Usar dados de exemplo</button>
+        <button type="button" class="secundario" onclick="document.getElementById('caixa-json').hidden = false">📋 Colar uma cópia (.json)</button>
+      </div>
+      <div id="caixa-json" hidden>
+        <p>Cola aqui o conteúdo de uma cópia de segurança do CRM (ficheiro <code>copia-crm.json</code>):</p>
+        <textarea id="colar-json"></textarea>
+        <p><button type="button" onclick="carregarJSONColado()">Carregar</button></p>
+      </div>
+      <p class="vazio">Nota: isto é uma <strong>cópia</strong> dos dados. O que alterares aqui (INSERT, UPDATE, DELETE) não muda o teu CRM.</p>
+    </section>
+
+    <div class="lab">
+      <aside class="cartao">
+        <h2>Tabelas</h2>
+        <div id="esquema" class="esquema"></div>
+        <h2>Exemplos</h2>
+        <div id="exemplos" class="exemplos"></div>
+      </aside>
+
+      <section class="cartao">
+        <h2>Escreve o teu SQL</h2>
+        <textarea id="sql" spellcheck="false">SELECT * FROM clientes;</textarea>
+        <div class="botoes" style="margin-top:8px">
+          <button type="button" onclick="executar()">▶ Executar (Ctrl+Enter)</button>
+          <button type="button" class="secundario" onclick="document.getElementById('sql').value = ''">Limpar</button>
+        </div>
+        <div id="resultado" class="resultado"></div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="rodape"><p>Motor: sql.js (SQLite compilado para WebAssembly)</p></footer>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.14.2/sql-wasm.js"></script>
+  <script>
+    // ---------------------------------------------------------------
+    //  Este ficheiro já vem pronto — não precisas de o alterar.
+    // ---------------------------------------------------------------
+    let SQL = null;   // o motor
+    let db = null;    // a base de dados
+
+    const EXEMPLOS = [
+      ['Todos os clientes', 'SELECT * FROM clientes;'],
+      ['Só nome e email', 'SELECT nome, email FROM clientes;'],
+      ['Só os Leads', "SELECT nome, empresa FROM clientes\nWHERE estado = 'Lead';"],
+      ['Ordenar por nome', 'SELECT nome, estado FROM clientes\nORDER BY nome;'],
+      ['Pesquisar (LIKE)', "SELECT nome, email FROM clientes\nWHERE nome LIKE '%silva%';"],
+      ['Contar por estado', 'SELECT estado, COUNT(*) AS total\nFROM clientes\nGROUP BY estado;'],
+      ['Valor por fase', 'SELECT fase, SUM(valor) AS total\nFROM oportunidades\nGROUP BY fase;'],
+      ['Juntar tabelas (JOIN)', 'SELECT clientes.nome, oportunidades.titulo, oportunidades.valor\nFROM oportunidades\nJOIN clientes ON clientes.id = oportunidades.clienteId;'],
+      ['Inserir um cliente', "INSERT INTO clientes (nome, email, estado)\nVALUES ('Teste SQL', 'teste@mail.pt', 'Lead');"],
+      ['Alterar (UPDATE)', "UPDATE clientes SET estado = 'Cliente'\nWHERE nome = 'Teste SQL';"],
+      ['Apagar (DELETE)', "DELETE FROM clientes\nWHERE nome = 'Teste SQL';"]
+    ];
+
+    const DADOS_EXEMPLO = {
+      clientes: [
+        { id: 1, nome: 'Ana Silva', empresa: 'Padaria Silva', email: 'ana@padariasilva.pt', telefone: '912345678', nif: '501234567', estado: 'Cliente', notas: 'Prefere contacto por email', criadoEm: '2026-09-15' },
+        { id: 2, nome: 'Rui Costa', empresa: 'Oficina Costa', email: 'rui@oficinacosta.pt', telefone: '226789123', nif: '', estado: 'Lead', notas: '', criadoEm: '2026-09-18' },
+        { id: 3, nome: 'Marta Sousa', empresa: 'Salão Marta', email: 'marta@salaomarta.pt', telefone: '934567812', nif: '509876543', estado: 'Inativo', notas: 'Fechou a loja', criadoEm: '2026-09-20' },
+        { id: 4, nome: 'João Pereira', empresa: 'Café Central', email: 'joao@cafecentral.pt', telefone: '967123456', nif: '503456789', estado: 'Cliente', notas: '', criadoEm: '2026-09-22' },
+        { id: 5, nome: 'Inês Ferreira', empresa: 'Imobiliária Douro', email: 'ines@imodouro.pt', telefone: '910987654', nif: '', estado: 'Lead', notas: 'Pediu orçamento', criadoEm: '2026-09-25' },
+        { id: 6, nome: 'Pedro Santos', empresa: 'Ginásio Força', email: 'pedro@ginasioforca.pt', telefone: '255111222', nif: '507654321', estado: 'Cliente', notas: '', criadoEm: '2026-09-28' },
+        { id: 7, nome: 'Sofia Lima', empresa: 'Florista Lima', email: 'sofia@floristalima.pt', telefone: '936555444', nif: '', estado: 'Lead', notas: '', criadoEm: '2026-10-01' },
+        { id: 8, nome: 'Carlos Silva', empresa: 'Silva & Filhos', email: 'carlos@silvafilhos.pt', telefone: '224333222', nif: '508112233', estado: 'Cliente', notas: 'Cliente desde 2019', criadoEm: '2026-10-02' }
+      ],
+      interacoes: [
+        { id: 101, clienteId: 1, data: '2026-09-16', tipo: 'Chamada', descricao: 'Primeiro contacto' },
+        { id: 102, clienteId: 1, data: '2026-09-20', tipo: 'Reunião', descricao: 'Apresentação da proposta' },
+        { id: 103, clienteId: 2, data: '2026-09-19', tipo: 'Email', descricao: 'Enviado catálogo' },
+        { id: 104, clienteId: 4, data: '2026-09-23', tipo: 'Visita', descricao: 'Visita às instalações' },
+        { id: 105, clienteId: 5, data: '2026-09-26', tipo: 'Chamada', descricao: 'Pediu orçamento' },
+        { id: 106, clienteId: 6, data: '2026-09-29', tipo: 'Reunião', descricao: 'Renovação do contrato' },
+        { id: 107, clienteId: 8, data: '2026-10-02', tipo: 'Email', descricao: 'Fatura enviada' }
+      ],
+      oportunidades: [
+        { id: 201, clienteId: 1, titulo: 'Contrato anual', valor: 1200, fase: 'Ganho', dataPrevista: '2026-10-01' },
+        { id: 202, clienteId: 2, titulo: 'Manutenção frota', valor: 3500, fase: 'Proposta', dataPrevista: '2026-11-15' },
+        { id: 203, clienteId: 4, titulo: 'Máquina de café', valor: 800, fase: 'Negociação', dataPrevista: '2026-10-20' },
+        { id: 204, clienteId: 5, titulo: 'Site novo', valor: 2000, fase: 'Novo', dataPrevista: '2026-12-01' },
+        { id: 205, clienteId: 6, titulo: 'Equipamentos', valor: 5000, fase: 'Ganho', dataPrevista: '2026-09-30' },
+        { id: 206, clienteId: 3, titulo: 'Remodelação', valor: 1500, fase: 'Perdido', dataPrevista: '2026-09-25' }
+      ]
+    };
+
+    function mostrarEstado(texto) {
+      document.getElementById('estado-lab').textContent = texto;
+    }
+
+    function lerTabelaDoCRM(nome) {
+      try {
+        const texto = localStorage.getItem('crm_' + nome);
+        return texto ? JSON.parse(texto) : [];
+      } catch (e) {
+        return [];
+      }
+    }
+
+    // Cria uma tabela SQL a partir de uma lista de objetos JavaScript.
+    function criarTabela(nome, registos, colunasBase) {
+      const colunas = colunasBase.slice();
+      for (const r of registos) {
+        for (const chave of Object.keys(r)) {
+          if (!colunas.includes(chave)) colunas.push(chave);
+        }
+      }
+      const tipos = colunas.map(function (c) {
+        if (c === 'id') return 'id INTEGER PRIMARY KEY';
+        const valores = registos.map(r => r[c]).filter(v => v !== undefined && v !== null && v !== '');
+        const numerico = valores.length > 0 && valores.every(v => typeof v === 'number');
+        return '"' + c + '" ' + (numerico ? 'REAL' : 'TEXT');
+      });
+      db.run('DROP TABLE IF EXISTS ' + nome);
+      db.run('CREATE TABLE ' + nome + ' (' + tipos.join(', ') + ')');
+      const marcas = colunas.map(() => '?').join(', ');
+      const inserir = db.prepare('INSERT INTO ' + nome + ' ("' + colunas.join('", "') + '") VALUES (' + marcas + ')');
+      for (const r of registos) {
+        inserir.run(colunas.map(function (c) {
+          const v = r[c];
+          if (v === undefined || v === null) return null;
+          if (typeof v === 'boolean') return v ? 1 : 0;
+          if (typeof v === 'object') return JSON.stringify(v);
+          return v;
+        }));
+      }
+      inserir.free();
+    }
+
+    function montarBaseDeDados(dados, origem) {
+      db = new SQL.Database();
+      criarTabela('clientes', dados.clientes || [], ['id', 'nome', 'empresa', 'email', 'telefone', 'nif', 'estado', 'notas', 'criadoEm']);
+      criarTabela('interacoes', dados.interacoes || [], ['id', 'clienteId', 'data', 'tipo', 'descricao']);
+      criarTabela('oportunidades', dados.oportunidades || [], ['id', 'clienteId', 'titulo', 'valor', 'fase', 'dataPrevista']);
+      const n = (dados.clientes || []).length;
+      mostrarEstado('✅ Base de dados pronta — ' + origem + ': ' + n + ' clientes, ' +
+        (dados.interacoes || []).length + ' interações, ' + (dados.oportunidades || []).length + ' oportunidades.');
+      desenharEsquema();
+    }
+
+    function carregarDoCRM() {
+      const dados = {
+        clientes: lerTabelaDoCRM('clientes'),
+        interacoes: lerTabelaDoCRM('interacoes'),
+        oportunidades: lerTabelaDoCRM('oportunidades')
+      };
+      montarBaseDeDados(dados, 'dados do teu CRM');
+      if (dados.clientes.length === 0) {
+        mostrarEstado('⚠️ Não encontrei clientes no teu CRM. Abre esta página pelo Live Server (na mesma pasta do CRM) ou usa os dados de exemplo.');
+      }
+    }
+
+    function carregarExemplo() {
+      montarBaseDeDados(DADOS_EXEMPLO, 'dados de exemplo');
+    }
+
+    function carregarJSONColado() {
+      try {
+        const dados = JSON.parse(document.getElementById('colar-json').value);
+        montarBaseDeDados(dados, 'cópia colada');
+        document.getElementById('caixa-json').hidden = true;
+      } catch (e) {
+        alert('Isso não parece um ficheiro JSON válido.');
+      }
+    }
+
+    function desenharEsquema() {
+      const resultado = db.exec("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name");
+      let html = '';
+      if (resultado.length > 0) {
+        for (const [nome] of resultado[0].values) {
+          const colunas = db.exec('PRAGMA table_info("' + nome + '")')[0].values;
+          const total = db.exec('SELECT COUNT(*) FROM "' + nome + '"')[0].values[0][0];
+          html += '<h3>' + nome + ' <small>(' + total + ')</small></h3><ul>';
+          for (const col of colunas) {
+            html += '<li>' + col[1] + ' <span class="vazio">' + col[2].toLowerCase() + '</span></li>';
+          }
+          html += '</ul>';
+        }
+      }
+      document.getElementById('esquema').innerHTML = html;
+    }
+
+    function traduzirErro(msg) {
+      let m;
+      if ((m = msg.match(/no such table: (\S+)/))) return 'A tabela «' + m[1] + '» não existe. Vê os nomes das tabelas à esquerda.';
+      if ((m = msg.match(/no such column: (\S+)/))) return 'A coluna «' + m[1] + '» não existe. Vê os nomes das colunas à esquerda (e não te esqueças das aspas nos textos: \'Lead\').';
+      if ((m = msg.match(/near "(.*)": syntax error/))) return 'Erro de escrita (sintaxe) perto de «' + m[1] + '». Confirma vírgulas, aspas e o ponto e vírgula.';
+      if (msg.includes('incomplete input')) return 'O comando está incompleto. Falta fechar aspas ou parênteses?';
+      if (msg.includes('UNIQUE constraint failed')) return 'Já existe um registo com essa chave (id repetido).';
+      return msg;
+    }
+
+    function escapar(texto) {
+      return String(texto).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    }
+
+    function executar() {
+      const caixa = document.getElementById('resultado');
+      if (!db) {
+        caixa.innerHTML = '<p class="erro-sql">O motor SQL ainda não está pronto.</p>';
+        return;
+      }
+      const sql = document.getElementById('sql').value;
+      try {
+        const totalAntes = db.exec('SELECT total_changes()')[0].values[0][0];
+        const resultados = db.exec(sql);
+        const alteradas = db.exec('SELECT total_changes()')[0].values[0][0] - totalAntes;
+        let html = '';
+        for (const r of resultados) {
+          html += '<div class="tabela-caixa"><table class="tabela"><thead><tr>';
+          for (const c of r.columns) html += '<th>' + escapar(c) + '</th>';
+          html += '</tr></thead><tbody>';
+          for (const linha of r.values) {
+            html += '<tr>';
+            for (const v of linha) html += '<td>' + (v === null ? '<span class="vazio">NULL</span>' : escapar(v)) + '</td>';
+            html += '</tr>';
+          }
+          html += '</tbody></table></div><p class="vazio">' + r.values.length + ' linha(s)</p>';
+        }
+        if (resultados.length === 0) {
+          html = '<p class="ok-sql">✅ Comando executado. Linhas alteradas: ' + alteradas + '</p>';
+        }
+        caixa.innerHTML = html;
+        desenharEsquema();
+      } catch (e) {
+        caixa.innerHTML = '<p class="erro-sql">❌ ' + escapar(traduzirErro(e.message)) + '\n\n(erro original: ' + escapar(e.message) + ')</p>';
+      }
+    }
+
+    function desenharExemplos() {
+      const caixa = document.getElementById('exemplos');
+      EXEMPLOS.forEach(function ([titulo, sql]) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'secundario';
+        b.textContent = titulo;
+        b.onclick = function () {
+          document.getElementById('sql').value = sql;
+          executar();
+        };
+        caixa.appendChild(b);
+      });
+    }
+
+    document.getElementById('sql').addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+        e.preventDefault();
+        executar();
+      }
+    });
+
+    desenharExemplos();
+
+    if (typeof initSqlJs === 'undefined') {
+      mostrarEstado('❌ Não foi possível carregar o motor SQL. Esta página precisa de Internet (biblioteca sql.js do cdnjs).');
+    } else {
+      initSqlJs({ locateFile: f => 'https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.14.2/' + f })
+        .then(function (motor) {
+          SQL = motor;
+          if (lerTabelaDoCRM('clientes').length > 0) {
+            carregarDoCRM();
+          } else {
+            carregarExemplo();
+          }
+          executar();
+        })
+        .catch(function (erro) {
+          mostrarEstado('❌ Erro a iniciar o motor SQL: ' + erro.message);
+        });
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Mini-CRM</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧮</text></svg>">
+  <!-- ===== AULA 3: COLAR AQUI A LIGAÇÃO AO CSS ===== -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Pacifico&family=Permanent+Marker&display=swap" rel="stylesheet"> 
+  <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+  <header class="topo">
+    <img src="Logótipo Corporativo AM Solutions.png" alt="Logótipo Da Empresa" width="200"> 
+    
+    <h1>
+      Mini-CRM · <span class="empresa">AM Solutions, S.A.</span>
+    </h1>
+    <p class="slogan"><strong>The data's workspace</strong>, it will always help you get the job done!</p>
+    <!-- ===== AULA 2: COLAR AQUI O MENU ===== -->
+    <nav class="menu">
+      <a href="#clientes">Clients</a>
+      <!-- ===== AULA 14: COLAR AQUI O LINK DAS OPORTUNIDADES ===== -->
+      <a href="#oportunidades">Sales Pipeline</a>
+      <!-- ===== AULA 15: COLAR AQUI O LINK DO PAINEL ===== -->
+       <a href="#painel">Dashboard</a>
+      <!-- ===== AULA 16: COLAR AQUI O LINK DOS RELATÓRIOS ===== -->
+       <a href="#relatorios">Reports</a>
+    </nav>
+  </header>
+
+  <main>
+    <!-- ===== AULA 2: COLAR AQUI A SECÇÃO DE CLIENTES ===== -->
+    <section id="clientes" class="cartao">
+      <h2>Clients</h2>
+
+      <form id="form-cliente" class="formulario">
+        <!-- ===== AULA 9: COLAR AQUI O CAMPO ESCONDIDO ===== -->
+         <input type="hidden" id="cliente-id">
+        <label>Name *
+          <input placeholder="Name" id="nome">
+        </label>
+        <label>Company
+          <input placeholder="Company" id="empresa">
+        </label>
+        <label>Email
+          <input placeholder="Email" id="email">
+        </label>
+        <label>Telephone
+          <input placeholder="Tel" id="telefone" maxlength="9">
+        </label>
+        <label>NIF
+          <input placeholder="NIF" id="nif" maxlength="9">
+        </label>
+        <label>City
+          <input placeholder="City" id="cidade">
+        </label>
+        <label>Status
+          <select id="estado">
+            <option>Lead</option>
+            <option>Client</option>
+            <option>Inactive</option>
+          </select>
+        </label>
+        <label class="largo">Notes
+          <textarea id="notas" placeholder="Notes" rows="2"></textarea>
+        </label>
+        <div class="botoes">
+          <!-- ===== AULA 6: COLAR AQUI O BOTÃO GUARDAR ===== -->
+           <button type="button" id="botao-guardar" onclick="guardarCliente()">Save</button>
+           <button hidden type="button" class="secundario" id="botao-cancelar" onclick="cancelarEdicao()">Cancel Edit</button>
+           <button type="button" id="botao-reset" onclick="limparFormulario()">Reset</button>
+           <button type="button" class="secundario" id="botao-apagar" onclick="questaoApagar()">Delete Database</button>
+        </div>
+      </form>
+      <p id="mensagem" class="mensagem"></p>
+
+      <!-- ===== AULA 10: COLAR AQUI A BARRA DE PESQUISA ===== -->
+       <div class="filtros">
+  <input type="search" id="pesquisa" placeholder="🔎 Search by name OR city..." oninput="desenharTabela()">
+  <select id="filtro-estado" onchange="desenharTabela()">
+    <option value="">All Status</option>
+    <option>Lead</option>
+    <option>Client</option>
+    <option>Inactive</option>
+  </select>
+  <select id="ordenacao" onchange="desenharTabela()">
+    <option value="">Order By Alphabet</option>
+    <option value="nome-az">Name (A → Z)</option>
+    <option value="nome-za">Name (Z → A)</option>
+  </select>
+  <select id="data-criacao" onchange="desenharTabela()">
+    <option value="">Order By Date</option>
+    <option value="recente">Most Recent</option>
+    <option value="antigo">Older First</option>
+  </select>
+</div>
+<p><span id="contagem-estados"></span></p>
+
+      <div class="tabela-caixa">
+        <table class="tabela">
+          <thead>
+            <tr>
+              <th>Name</th>
+              <th>Company</th>
+              <th>Email</th>
+              <th>Telephone</th>
+              <th>NIF</th>
+              <th>Status</th>
+              <th>City</th>
+              <!-- ===== AULA 9: COLAR AQUI O CABEÇALHO AÇÕES ===== -->
+               <th>Ações</th>
+            </tr>
+          </thead>
+          <tbody id="corpo-tabela">
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ===== AULA 13: COLAR AQUI A FICHA DO CLIENTE ===== -->
+<section id="detalhe" class="cartao" hidden>
+  <div class="detalhe-topo">
+    <h2 id="detalhe-nome">Client</h2>
+    <button type="button" class="secundario" onclick="fecharDetalhe()">Close ✖</button>
+  </div>
+  <p id="detalhe-info"></p>
+
+  <h3>Interaction History (<span id="numero-interacao"></span>)</h3>
+  <form id="form-interacao" class="formulario">
+    <label>Date
+      <input type="date" id="int-data">
+    </label>
+    <label>Type
+      <select id="int-tipo">
+        <option>Call</option>
+        <option>E-mail</option>
+        <option>Meeting</option>
+        <option>Client Visit</option>
+      </select>
+    </label>
+    <label class="largo">Description
+      <input type="text" id="int-descricao" placeholder="What was said to the client?">
+    </label>
+    <div class="botoes">
+      <button type="button" onclick="guardarInteracao()">Save Interaction</button>
+    </div>
+  </form>
+  <ul id="lista-interacoes" class="lista-interacoes"></ul>
+</section>
+    <!-- ===== AULA 14: COLAR AQUI AS OPORTUNIDADES ===== -->
+<section id="oportunidades" class="cartao">
+  <h2>Business Opportunities</h2>
+  <form id="form-oportunidade" class="formulario">
+    <label>Client *
+      <select id="op-cliente"></select>
+    </label>
+    <label>Title *
+      <input type="text" id="op-titulo" placeholder="Ex.: Annual contract">
+    </label>
+    <label>Value (€)
+      <input type="number" id="op-valor" min="0" step="0.01">
+    </label>
+    <label>Expected Date
+      <input type="date" id="op-data">
+    </label>
+    <div class="botoes">
+      <button type="button" onclick="guardarOportunidade()">Add Opportunity</button>
+    </div>
+  </form>
+  <div id="quadro" class="quadro"></div>
+</section>
+    <!-- ===== AULA 15: COLAR AQUI O PAINEL ===== -->
+<section id="painel" class="cartao">
+  <h2>Dashboard</h2>
+  <div id="kpis" class="kpis"></div>
+  <h3>Value By Phase</h3>
+  <div id="barras"></div>
+</section>
+    <!-- ===== AULA 16: COLAR AQUI OS RELATÓRIOS ===== -->
+     <section id="relatorios" class="cartao">
+  <h2>Reports and Safety Backups</h2>
+  <div class="botoes">
+    <button type="button" onclick="exportarClientesCSV()">📄 Export Clients (Excel)</button>
+    <button type="button" onclick="exportarOportCSV()"> 📄 Export Opportunities (Excel)</button>
+    <button type="button" onclick="exportarCopia()">💾 Create a Safety Backup</button>
+    <label class="botao-ficheiro">📂 Restore Copy
+      <input type="file" accept=".json" onchange="importarCopia(event)">
+    </label>
+  </div>
+</section>
+  </main>
+<p>Number of Clients: <span id="total-clientes"></span></p>
+
+  <footer class="rodape">
+    <p>Created by <strong>Alexandre Martins</strong> · CET(Nível 5)- Técnico de Contabilidade e Gestão</p>
+  </footer>
+
+  <!-- ===== AULA 6: COLAR AQUI OS SCRIPTS ===== -->
+   <script src="dados.js"></script>
+<script src="app.js"></script>
+</body>
+
+</html>
