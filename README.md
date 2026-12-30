@@ -7,7 +7,9 @@ Projeto de Linguagens de Programação — 12º ano, Técnico de Informática de
 
 ## 🌐 Experimentar
 
-Link: [vais acrescentar na aula 19]
+Link: https://themagicianam.github.io/mini-crm/
+
+![Captura de ecrã do Mini-CRM](captura.png)
 
 ## ▶️ Como abrir
 
